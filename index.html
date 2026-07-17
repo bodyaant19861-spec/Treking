@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ПРОТОКОЛ.28 — Трекер прогресу</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#15130F; --bg-soft:#1A1712; --bg-card:#1D1A15; --bg-card-2:#221E17;
+    --text:#F3EDE7; --text-muted:#AFA69A; --text-faint:#736C62;
+    --accent:#C08776; --accent-soft:#8A9678;
+    --w1:#8A9678; --w2:#C08776; --w3:#C79A56; --w4:#A9707A;
+    --line:#2C2820; --radius:12px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--text); font-family:'Inter', sans-serif;
+    line-height:1.55; -webkit-font-smoothing:antialiased; padding-bottom:60px; overflow-x:hidden;
+  }
+  .wrap{max-width:720px; margin:0 auto; padding:0 18px;}
+  h1,h2,h3{font-family:'Fraunces', serif; font-weight:500; letter-spacing:-0.01em;}
+  button{font-family:'Inter', sans-serif; cursor:pointer;}
+  input, textarea{font-family:'Inter', sans-serif;}
+
+  .topbar{position:sticky; top:0; z-index:40; background:rgba(21,19,15,0.92); backdrop-filter:blur(10px); border-bottom:1px solid var(--line);}
+  .topbar-inner{max-width:720px; margin:0 auto; padding:14px 18px; display:flex; align-items:center; justify-content:space-between;}
+  .logo{font-family:'Fraunces', serif; font-size:16px;}
+  .logo b{color:var(--accent);}
+  .save-status{font-size:11.5px; color:var(--text-faint); display:flex; align-items:center; gap:6px;}
+  .dot{width:6px; height:6px; border-radius:50%; background:var(--w1); transition:background .3s;}
+  .dot.saving{background:var(--accent); animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.3;}}
+
+  .hero{padding:32px 0 6px; text-align:center;}
+  .hero h1{font-size:clamp(24px,6vw,32px); margin-bottom:8px;}
+  .hero p{color:var(--text-muted); font-size:14px; max-width:420px; margin:0 auto;}
+
+  .start-row{
+    display:flex; align-items:center; justify-content:center; gap:12px; margin:18px auto 0; flex-wrap:wrap; max-width:320px;
+  }
+  .start-row label{font-size:12.5px; color:var(--text-faint);}
+  .start-row input[type=date]{
+    background:var(--bg-card); border:1px solid var(--line); color:var(--text);
+    padding:7px 10px; border-radius:6px; font-size:13px;
+  }
+
+  /* ===== CIRCULAR RING ===== */
+  .ring-section{display:flex; flex-direction:column; align-items:center; margin:30px 0 8px; position:relative;}
+  .ring-outer{
+    width:230px; height:230px; border-radius:50%; position:relative;
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .3s ease;
+  }
+  .ring-outer.pulse{animation:ringPulse .5s ease;}
+  @keyframes ringPulse{ 0%{transform:scale(1);} 40%{transform:scale(1.045);} 100%{transform:scale(1);} }
+  .ring-hole{
+    width:172px; height:172px; border-radius:50%; background:var(--bg);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:2;
+    border:1px solid var(--line);
+  }
+  .ring-pct{font-family:'Fraunces', serif; font-size:40px; line-height:1;}
+  .ring-frac{font-size:12.5px; color:var(--text-faint); margin-top:6px;}
+  .ring-streak{
+    display:flex; align-items:center; gap:5px; margin-top:8px; font-size:12px; color:var(--accent-soft); font-weight:600;
+  }
+  .legend{display:flex; gap:14px; margin-top:16px; flex-wrap:wrap; justify-content:center;}
+  .legend-item{display:flex; align-items:center; gap:6px; font-size:11.5px; color:var(--text-faint);}
+  .legend-dot{width:8px; height:8px; border-radius:50%;}
+
+  /* ===== TABS ===== */
+  .tabs{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:30px;}
+  .tab{
+    background:var(--bg-card); border:1px solid var(--line); border-radius:10px; padding:12px 8px;
+    text-align:center; cursor:pointer; transition:all .25s ease; position:relative; overflow:hidden;
+  }
+  .tab.active{border-color:var(--tab-color, var(--accent)); background:var(--bg-card-2);}
+  .tab-num{font-family:'Fraunces', serif; font-style:italic; font-size:18px; color:var(--tab-color, var(--accent));}
+  .tab-count{font-size:10.5px; color:var(--text-faint); margin-top:2px;}
+  .tab-bar{height:3px; border-radius:2px; background:var(--line); margin-top:8px; overflow:hidden;}
+  .tab-bar-fill{height:100%; background:var(--tab-color, var(--accent)); transition:width .4s ease;}
+
+  .week-panel{margin-top:18px;}
+  .week-panel-head{margin-bottom:6px;}
+  .week-panel-title{font-size:17px; font-weight:600;}
+  .week-panel-sub{font-size:12.5px; color:var(--text-faint); margin-top:2px;}
+
+  .day-row{
+    display:flex; gap:14px; padding:16px; border:1px solid var(--line); border-radius:10px; align-items:flex-start;
+    margin-top:10px; background:var(--bg-card); transition:border-color .3s ease, background .3s ease;
+  }
+  .day-row.done{border-color:var(--tab-color, var(--accent)); background:var(--bg-card-2);}
+  .day-check{
+    width:28px; height:28px; border-radius:50%; border:1.5px solid var(--text-faint);
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;
+    cursor:pointer; transition:all .25s ease; font-size:14px; color:transparent; position:relative;
+  }
+  .day-check.checked{background:var(--tab-color, var(--accent)); border-color:var(--tab-color, var(--accent)); color:#171310; transform:scale(1.05);}
+  .day-body{flex-grow:1; min-width:0;}
+  .day-top{display:flex; align-items:baseline; justify-content:space-between; gap:8px; flex-wrap:wrap;}
+  .day-name{font-size:14.5px; font-weight:600;}
+  .day-name.done{color:var(--text-muted); text-decoration:line-through; text-decoration-color:var(--text-faint);}
+  .day-date{font-size:11.5px; color:var(--text-faint);}
+  .day-note{
+    width:100%; margin-top:8px; background:var(--bg-soft); border:1px solid var(--line); border-radius:6px;
+    color:var(--text); font-size:13px; padding:8px 10px; resize:none; min-height:34px;
+  }
+  .day-note::placeholder{color:var(--text-faint);}
+  .day-actions{display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap;}
+  .photo-btn{
+    font-size:12px; color:var(--accent-soft); border:1px dashed var(--line); background:transparent;
+    padding:7px 12px; border-radius:6px; display:flex; align-items:center; gap:6px;
+  }
+  .photo-thumb-wrap{position:relative; display:inline-block;}
+  .photo-thumb{width:46px; height:46px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:pointer;}
+  .photo-remove{
+    position:absolute; top:-6px; right:-6px; width:18px; height:18px; border-radius:50%;
+    background:var(--bg); border:1px solid var(--line); color:var(--text-faint); font-size:11px;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+
+  /* confetti */
+  .confetti-piece{position:fixed; width:6px; height:6px; border-radius:50%; pointer-events:none; z-index:200; opacity:1;}
+
+  /* gallery */
+  .gallery-section{margin-top:34px;}
+  .gallery-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(84px,1fr)); gap:8px; margin-top:14px;}
+  .gallery-item{position:relative; border-radius:8px; overflow:hidden; border:1px solid var(--line); aspect-ratio:1/1; cursor:pointer;}
+  .gallery-item img{width:100%; height:100%; object-fit:cover;}
+  .gallery-item span{position:absolute; bottom:0; left:0; right:0; background:rgba(21,19,15,0.75); color:var(--text); font-size:10px; text-align:center; padding:2px 0;}
+  .gallery-empty{color:var(--text-faint); font-size:13.5px; margin-top:10px;}
+
+  .lightbox{position:fixed; inset:0; background:rgba(10,9,7,0.92); z-index:100; display:none; align-items:center; justify-content:center; padding:20px;}
+  .lightbox.show{display:flex;}
+  .lightbox img{max-width:100%; max-height:80vh; border-radius:8px;}
+  .lightbox-close{position:absolute; top:20px; right:24px; color:var(--text); font-size:26px; cursor:pointer;}
+
+  /* celebration modal */
+  .celebrate{position:fixed; inset:0; background:rgba(10,9,7,0.85); z-index:150; display:none; align-items:center; justify-content:center; padding:24px;}
+  .celebrate.show{display:flex;}
+  .celebrate-card{
+    background:var(--bg-card); border:1px solid var(--accent); border-radius:16px; padding:36px 28px; text-align:center; max-width:320px;
+    animation:popIn .4s ease;
+  }
+  @keyframes popIn{ 0%{transform:scale(0.85); opacity:0;} 100%{transform:scale(1); opacity:1;} }
+  .celebrate-emoji{font-size:40px; margin-bottom:12px;}
+  .celebrate-card h3{font-size:20px; margin-bottom:8px;}
+  .celebrate-card p{font-size:13.5px; color:var(--text-muted); margin-bottom:20px;}
+  .celebrate-btn{background:var(--accent); color:#171310; border:none; padding:11px 24px; border-radius:20px; font-weight:600; font-size:13.5px;}
+
+  /* confirm modal */
+  .confirm-modal{position:fixed; inset:0; background:rgba(10,9,7,0.85); z-index:150; display:none; align-items:center; justify-content:center; padding:24px;}
+  .confirm-modal.show{display:flex;}
+  .confirm-card{background:var(--bg-card); border:1px solid var(--line); border-radius:14px; padding:26px; max-width:300px; text-align:center;}
+  .confirm-card p{font-size:14px; color:var(--text-muted); margin-bottom:20px;}
+  .confirm-row{display:flex; gap:10px;}
+  .confirm-row button{flex:1; padding:10px; border-radius:8px; font-size:13px; font-weight:600;}
+  .confirm-cancel{background:transparent; border:1px solid var(--line); color:var(--text-muted);}
+  .confirm-ok{background:var(--accent); border:1px solid var(--accent); color:#171310;}
+
+  .footer-actions{margin-top:40px; display:flex; justify-content:center;}
+  .reset-btn{background:transparent; border:1px solid var(--line); color:var(--text-faint); font-size:12.5px; padding:10px 18px; border-radius:20px;}
+  .reset-btn:hover{color:var(--accent); border-color:var(--accent);}
+
+  .hint-banner{background:var(--bg-card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; font-size:12.5px; color:var(--text-faint); margin-top:20px; line-height:1.55;}
+  .hint-banner b{color:var(--accent-soft);}
+
+  .error-toast{
+    position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:#3a2320; border:1px solid #6b3a34;
+    color:#f0d5d0; font-size:12.5px; padding:10px 16px; border-radius:8px; z-index:300; display:none; max-width:88%; text-align:center;
+  }
+  .error-toast.show{display:block;}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="logo">ПРОТОКОЛ<b>.28</b> · трекер</div>
+    <div class="save-status"><span class="dot" id="saveDot"></span><span id="saveText">Синхронізовано</span></div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>Твій приватний прогрес</h1>
+    <p>Відмічай дні, залишай нотатки, додавай фото. Все зберігається автоматично і видно на будь-якому пристрої.</p>
+    <div class="start-row">
+      <label for="startDate">Дата старту:</label>
+      <input type="date" id="startDate">
+    </div>
+  </div>
+
+  <div class="ring-section">
+    <div class="ring-outer" id="ringOuter">
+      <div class="ring-hole">
+        <div class="ring-pct" id="ringPct">0%</div>
+        <div class="ring-frac" id="ringFrac">0 / 28 днів</div>
+        <div class="ring-streak" id="ringStreak">🔥 серія: 0</div>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="tabs" id="tabsRow"></div>
+  <div class="week-panel" id="weekPanel"></div>
+
+  <div class="gallery-section">
+    <h2 style="font-size:19px;">Галерея прогресу</h2>
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <div class="gallery-empty" id="galleryEmpty">Фото зʼявляться тут, щойно додаси перше.</div>
+  </div>
+
+  <div class="hint-banner"><b>Порада:</b> фото — суто для тебе, ніхто інший їх не бачить. Знімай в одному місці й ракурсі щотижня — так простіше побачити зміни.</div>
+
+  <div class="footer-actions">
+    <button class="reset-btn" id="resetBtn">Скинути весь прогрес</button>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <span class="lightbox-close" id="lightboxClose">×</span>
+  <img id="lightboxImg" src="" alt="">
+</div>
+
+<div class="celebrate" id="celebrate">
+  <div class="celebrate-card">
+    <div class="celebrate-emoji" id="celebrateEmoji">🎉</div>
+    <h3 id="celebrateTitle">Тиждень завершено!</h3>
+    <p id="celebrateText">Так тримати.</p>
+    <button class="celebrate-btn" id="celebrateClose">Продовжити</button>
+  </div>
+</div>
+
+<div class="confirm-modal" id="confirmModal">
+  <div class="confirm-card">
+    <p>Точно скинути весь прогрес? Це видалить усі відмітки, нотатки й фото.</p>
+    <div class="confirm-row">
+      <button class="confirm-cancel" id="confirmCancel">Скасувати</button>
+      <button class="confirm-ok" id="confirmOk">Так, скинути</button>
+    </div>
+  </div>
+</div>
+
+<div class="error-toast" id="errorToast"></div>
+
+<input type="file" id="fileInput" accept="image/*" capture="environment" style="display:none;">
+
+<script>
+(function(){
+try{
+
+const STORAGE_KEY = 'protocol28-tracker-v2';
+const TOTAL_DAYS = 28;
+
+const WEEKS = [
+  {num:'01', title:'Адаптація і база', sub:'Кор, дихання, постава', range:[1,7], color:'#8A9678'},
+  {num:'02', title:'Тіло цілком, одним рухом', sub:'Ноги, живіт, плечі, руки, спина, сідниці', range:[8,14], color:'#C08776'},
+  {num:'03', title:'Проблемні зони', sub:'Живіт і сідниці, прогресія складності', range:[15,21], color:'#C79A56'},
+  {num:'04', title:'Закріплення', sub:'Фіксація результату', range:[22,28], color:'#A9707A'},
+];
+
+function weekOfDay(dayIndex){
+  return WEEKS.findIndex(w => dayIndex >= w.range[0] && dayIndex <= w.range[1]);
+}
+
+let state = null;
+let activeDayForPhoto = null;
+let saveTimer = null;
+let activeTab = 0;
+let celebratedMilestones = {};
+
+function defaultState(){
+  const days = {};
+  for(let i=1;i<=TOTAL_DAYS;i++){ days[i] = {done:false, note:'', photo:null}; }
+  return {startDate:'', days, celebrated:{}};
+}
+
+function showError(msg){
+  const t = document.getElementById('errorToast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=> t.classList.remove('show'), 4000);
+}
+
+window.addEventListener('error', function(e){
+  showError('Сталася дрібна помилка, але дані збережені. Спробуй оновити сторінку.');
+});
+
+async function loadState(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, false);
+    if(res && res.value){
+      const parsed = JSON.parse(res.value);
+      state = defaultState();
+      state.startDate = parsed.startDate || '';
+      state.celebrated = parsed.celebrated || {};
+      for(let i=1;i<=TOTAL_DAYS;i++){
+        state.days[i] = Object.assign({done:false, note:'', photo:null}, (parsed.days && parsed.days[i]) || {});
+      }
+    } else {
+      state = defaultState();
+    }
+  } catch(e){
+    state = defaultState();
+  }
+  celebratedMilestones = state.celebrated || {};
+  render();
+}
+
+async function saveState(){
+  setSaving(true);
+  try{
+    state.celebrated = celebratedMilestones;
+    await window.storage.set(STORAGE_KEY, JSON.stringify(state), false);
+    setSaving(false);
+  } catch(e){
+    setSaving(false);
+    showError('Не вдалося зберегти. Перевір інтернет-зʼєднання.');
+  }
+}
+
+function queueSave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveState, 500);
+}
+
+function setSaving(saving){
+  const dot = document.getElementById('saveDot');
+  const text = document.getElementById('saveText');
+  if(saving){ dot.classList.add('saving'); text.textContent='Зберігаю…'; }
+  else { dot.classList.remove('saving'); text.textContent='Синхронізовано'; }
+}
+
+function dateForDay(dayIndex){
+  if(!state.startDate) return '';
+  try{
+    const d = new Date(state.startDate + 'T00:00:00');
+    d.setDate(d.getDate() + (dayIndex - 1));
+    return d.toLocaleDateString('uk-UA', {day:'numeric', month:'short'});
+  } catch(e){ return ''; }
+}
+
+function computeStats(){
+  let doneCount = 0;
+  for(let i=1;i<=TOTAL_DAYS;i++) if(state.days[i].done) doneCount++;
+  let currentStreak = 0;
+  for(let i=1;i<=TOTAL_DAYS;i++){ if(state.days[i].done) currentStreak++; else break; }
+  let best = 0, run = 0;
+  for(let i=1;i<=TOTAL_DAYS;i++){ if(state.days[i].done){ run++; best=Math.max(best,run);} else run=0; }
+  return {doneCount, currentStreak, best};
+}
+
+/* ===== circular ring via conic-gradient made of 28 ticks ===== */
+function buildRingGradient(){
+  const anglePerDay = 360 / TOTAL_DAYS;
+  const gap = 1.6;
+  let stops = [];
+  let angle = -90; // start at top
+  for(let i=1;i<=TOTAL_DAYS;i++){
+    const wIdx = weekOfDay(i);
+    const color = state.days[i].done ? WEEKS[wIdx].color : '#2C2820';
+    const segStart = angle + gap/2;
+    const segEnd = angle + anglePerDay - gap/2;
+    stops.push(`${color} ${segStart}deg ${segEnd}deg`);
+    stops.push(`transparent ${segEnd}deg ${angle+anglePerDay}deg`);
+    angle += anglePerDay;
+  }
+  return `conic-gradient(${stops.join(',')})`;
+}
+
+function renderRing(){
+  const stats = computeStats();
+  const pct = Math.round((stats.doneCount / TOTAL_DAYS) * 100);
+  document.getElementById('ringOuter').style.background = buildRingGradient();
+  animateNumber('ringPct', pct, '%');
+  document.getElementById('ringFrac').textContent = stats.doneCount + ' / ' + TOTAL_DAYS + ' днів';
+  document.getElementById('ringStreak').textContent = '🔥 серія: ' + stats.currentStreak;
+
+  const legend = document.getElementById('legend');
+  legend.innerHTML = WEEKS.map(w => `<div class="legend-item"><span class="legend-dot" style="background:${w.color}"></span>Тиждень ${w.num}</div>`).join('');
+}
+
+let lastPct = 0;
+function animateNumber(elId, target, suffix){
+  const el = document.getElementById(elId);
+  const start = lastPct;
+  const duration = 400;
+  const startTime = performance.now();
+  function step(now){
+    const t = Math.min(1, (now - startTime) / duration);
+    const val = Math.round(start + (target - start) * t);
+    el.textContent = val + suffix;
+    if(t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+  lastPct = target;
+}
+
+function renderTabs(){
+  const row = document.getElementById('tabsRow');
+  row.innerHTML = '';
+  WEEKS.forEach((w, idx) => {
+    let doneInWeek = 0;
+    for(let i=w.range[0]; i<=w.range[1]; i++) if(state.days[i].done) doneInWeek++;
+    const pct = Math.round((doneInWeek/7)*100);
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (idx === activeTab ? ' active' : '');
+    tab.style.setProperty('--tab-color', w.color);
+    tab.innerHTML = `
+      <div class="tab-num">${w.num}</div>
+      <div class="tab-count">${doneInWeek}/7</div>
+      <div class="tab-bar"><div class="tab-bar-fill" style="width:${pct}%"></div></div>
+    `;
+    tab.addEventListener('click', () => { activeTab = idx; renderTabs(); renderWeekPanel(); });
+    row.appendChild(tab);
+  });
+}
+
+function renderWeekPanel(){
+  const panel = document.getElementById('weekPanel');
+  panel.innerHTML = '';
+  const w = WEEKS[activeTab];
+  panel.style.setProperty('--tab-color', w.color);
+
+  const head = document.createElement('div');
+  head.className = 'week-panel-head';
+  head.innerHTML = `<div class="week-panel-title">${w.title}</div><div class="week-panel-sub">${w.sub}</div>`;
+  panel.appendChild(head);
+
+  for(let i=w.range[0]; i<=w.range[1]; i++){
+    panel.appendChild(renderDayRow(i, w.color));
+  }
+}
+
+function renderDayRow(dayIndex, color){
+  const day = state.days[dayIndex];
+  const row = document.createElement('div');
+  row.className = 'day-row' + (day.done ? ' done' : '');
+  row.style.setProperty('--tab-color', color);
+
+  const check = document.createElement('div');
+  check.className = 'day-check' + (day.done ? ' checked' : '');
+  check.textContent = '✓';
+  check.addEventListener('click', (e) => {
+    day.done = !day.done;
+    if(day.done) burstConfetti(e.clientX, e.clientY, color);
+    queueSave();
+    renderRing();
+    renderTabs();
+    checkMilestones();
+    row.classList.toggle('done', day.done);
+    check.classList.toggle('checked', day.done);
+    row.querySelector('.day-name').classList.toggle('done', day.done);
+  });
+
+  const body = document.createElement('div');
+  body.className = 'day-body';
+  const dateStr = dateForDay(dayIndex);
+  body.innerHTML = `<div class="day-top"><span class="day-name ${day.done?'done':''}">День ${dayIndex}</span>${dateStr?`<span class="day-date">${dateStr}</span>`:''}</div>`;
+
+  const note = document.createElement('textarea');
+  note.className = 'day-note';
+  note.placeholder = 'Нотатка: як почувалась, що було важко чи легко…';
+  note.value = day.note || '';
+  note.rows = 1;
+  note.addEventListener('input', () => { day.note = note.value; note.style.height='auto'; note.style.height=note.scrollHeight+'px'; });
+  note.addEventListener('blur', () => queueSave());
+
+  const actions = document.createElement('div');
+  actions.className = 'day-actions';
+
+  if(day.photo){
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'photo-thumb-wrap';
+    const thumb = document.createElement('img');
+    thumb.className = 'photo-thumb'; thumb.src = day.photo;
+    thumb.addEventListener('click', () => openLightbox(day.photo));
+    const remove = document.createElement('div');
+    remove.className = 'photo-remove'; remove.textContent = '×';
+    remove.addEventListener('click', (e) => { e.stopPropagation(); day.photo=null; queueSave(); renderWeekPanel(); renderGallery(); });
+    thumbWrap.appendChild(thumb); thumbWrap.appendChild(remove);
+    actions.appendChild(thumbWrap);
+  } else {
+    const btn = document.createElement('button');
+    btn.className = 'photo-btn'; btn.innerHTML = '📷 Додати фото';
+    btn.addEventListener('click', () => { activeDayForPhoto = dayIndex; document.getElementById('fileInput').click(); });
+    actions.appendChild(btn);
+  }
+
+  body.appendChild(note);
+  body.appendChild(actions);
+  row.appendChild(check);
+  row.appendChild(body);
+  setTimeout(() => { note.style.height = note.scrollHeight + 'px'; }, 0);
+  return row;
+}
+
+function burstConfetti(x, y, color){
+  try{
+    const colors = [color, '#F3EDE7', '#C08776'];
+    for(let i=0;i<14;i++){
+      const p = document.createElement('div');
+      p.className = 'confetti-piece';
+      p.style.left = x + 'px';
+      p.style.top = y + 'px';
+      p.style.background = colors[i % colors.length];
+      document.body.appendChild(p);
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 40 + Math.random()*60;
+      const dx = Math.cos(angle)*dist;
+      const dy = Math.sin(angle)*dist;
+      p.animate([
+        {transform:'translate(0,0) scale(1)', opacity:1},
+        {transform:`translate(${dx}px, ${dy}px) scale(0.3)`, opacity:0}
+      ], {duration:600+Math.random()*300, easing:'cubic-bezier(.2,.8,.3,1)'});
+      setTimeout(()=>p.remove(), 1000);
+    }
+    const ring = document.getElementById('ringOuter');
+    ring.classList.remove('pulse'); void ring.offsetWidth; ring.classList.add('pulse');
+  } catch(e){}
+}
+
+function checkMilestones(){
+  const stats = computeStats();
+  const milestones = {7:'Тиждень 1 завершено!', 14:'Половина шляху позаду!', 21:'Тиждень 3 у кишені!', 28:'28 днів — готово! 🏆'};
+  if(milestones[stats.doneCount] && !celebratedMilestones[stats.doneCount]){
+    celebratedMilestones[stats.doneCount] = true;
+    showCelebration(stats.doneCount, milestones[stats.doneCount]);
+  }
+}
+
+function showCelebration(count, title){
+  document.getElementById('celebrateTitle').textContent = title;
+  document.getElementById('celebrateEmoji').textContent = count===28 ? '🏆' : '🎉';
+  document.getElementById('celebrateText').textContent = count===28
+    ? 'Ти пройшла весь протокол. Це реально круто.'
+    : `${count} із 28 днів позаду. Так тримати!`;
+  document.getElementById('celebrate').classList.add('show');
+}
+document.getElementById('celebrateClose').addEventListener('click', () => {
+  document.getElementById('celebrate').classList.remove('show');
+});
+
+function renderGallery(){
+  const grid = document.getElementById('galleryGrid');
+  const empty = document.getElementById('galleryEmpty');
+  grid.innerHTML = '';
+  let count = 0;
+  for(let i=1;i<=TOTAL_DAYS;i++){
+    const day = state.days[i];
+    if(day.photo){
+      count++;
+      const item = document.createElement('div');
+      item.className = 'gallery-item';
+      item.innerHTML = `<img src="${day.photo}"><span>День ${i}</span>`;
+      item.addEventListener('click', () => openLightbox(day.photo));
+      grid.appendChild(item);
+    }
+  }
+  empty.style.display = count === 0 ? 'block' : 'none';
+}
+
+function openLightbox(src){
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightbox').classList.add('show');
+}
+document.getElementById('lightboxClose').addEventListener('click', () => document.getElementById('lightbox').classList.remove('show'));
+document.getElementById('lightbox').addEventListener('click', (e) => { if(e.target.id==='lightbox') document.getElementById('lightbox').classList.remove('show'); });
+
+document.getElementById('startDate').addEventListener('change', (e) => {
+  state.startDate = e.target.value;
+  queueSave();
+  renderWeekPanel();
+});
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file || activeDayForPhoto === null) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      try{
+        const maxW = 480;
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+        state.days[activeDayForPhoto].photo = dataUrl;
+        queueSave();
+        renderWeekPanel();
+        renderGallery();
+      } catch(err){ showError('Не вдалося обробити фото. Спробуй інше зображення.'); }
+      activeDayForPhoto = null;
+    };
+    img.onerror = () => showError('Не вдалося завантажити фото.');
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  document.getElementById('confirmModal').classList.add('show');
+});
+document.getElementById('confirmCancel').addEventListener('click', () => {
+  document.getElementById('confirmModal').classList.remove('show');
+});
+document.getElementById('confirmOk').addEventListener('click', () => {
+  state = defaultState();
+  celebratedMilestones = {};
+  queueSave();
+  activeTab = 0;
+  render();
+  document.getElementById('confirmModal').classList.remove('show');
+});
+
+function render(){
+  document.getElementById('startDate').value = state.startDate || '';
+  renderRing();
+  renderTabs();
+  renderWeekPanel();
+  renderGallery();
+}
+
+loadState();
+
+} catch(fatal){
+  console.error(fatal);
+  const t = document.getElementById('errorToast');
+  if(t){ t.textContent = 'Помилка завантаження трекера. Онови сторінку.'; t.classList.add('show'); }
+}
+})();
+</script>
+
+</body>
+</html>
